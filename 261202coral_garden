@@ -1,0 +1,90 @@
+#include <stdio.h>
+
+// 假设 n 最大不超过 1000，每个地砖拆成 4 个三角形，节点总数最多为 4 * 1000 * 1000 = 400万
+#define MAXN 1005
+#define MAX_NODES (MAXN * MAXN * 4)
+
+int parent[MAX_NODES]; // 并查集父节点数组
+int count;             // 记录当前独立连通块（区域）的数量
+char line[MAXN];       // 用于逐行读取输入的地图字符串
+
+// 并查集核心操作 1：查找根节点（带路径压缩优化）
+int find(int x) {
+    if (parent[x] != x) {
+        // 路径压缩：在查找的过程中，直接把沿途节点挂到根节点上，加速后续查询
+        parent[x] = find(parent[x]);
+    }
+    return parent[x];
+}
+
+// 并查集核心操作 2：合并两个节点所在的集合
+void unite(int x, int y) {
+    int rootX = find(x);
+    int rootY = find(y);
+    // 如果两个节点不在同一个集合中，则合并它们，并将总区域数减 1
+    if (rootX != rootY) {
+        parent[rootX] = rootY;
+        count--;
+    }
+}
+
+int main() {
+    int n;
+    // 读取珊瑚园边长 n
+    if (scanf("%d", &n) != 1) {
+        return 0;
+    }
+
+    // 1. 初始化并查集
+    // 初始时有 n * n * 4 个互不相连的小三角形区域
+    count = n * n * 4;
+    for (int i = 0; i < count; i++) {
+        parent[i] = i; // 每个节点的父节点初始化为自己
+    }
+
+    // 2. 逐行遍历地图，处理内部连通与相邻连通
+    for (int i = 0; i < n; i++) {
+        scanf("%s", line); // 读取第 i 行的字符串
+        for (int j = 0; j < n; j++) {
+            // 计算当前第 (i, j) 块地砖对应的 4 个三角形的基准编号
+            // 编号规则：base + 0(上), base + 1(右), base + 2(下), base + 3(左)
+            int base = (i * n + j) * 4;
+            char ch = line[j];
+
+            // --- 第一步：处理地砖内部的合并 ---
+            if (ch == '/') {
+                // '/' 围栏隔开了左上和右下：合并(上0, 左3) 和 (右1, 下2)
+                unite(base + 0, base + 3);
+                unite(base + 1, base + 2);
+            } else if (ch == '\\') {
+                // '\' 围栏隔开了右上和左下：合并(上0, 右1) 和 (下2, 左3)
+                // 注意：C语言中反斜杠必须用 '\\' 转义
+                unite(base + 0, base + 1);
+                unite(base + 2, base + 3);
+            } else if (ch == '.') {
+                // '.' 没有围栏，内部全通：将 0, 1, 2, 3 全部合并到一起
+                unite(base + 0, base + 1);
+                unite(base + 1, base + 2);
+                unite(base + 2, base + 3);
+            }
+
+            // --- 第二步：处理与相邻地砖之间的合并 ---
+            // 1. 如果不是最后一列，当前地砖的 [右1] 可以穿过公共边到达右边地砖的 [左3]
+            if (j + 1 < n) {
+                int right_base = (i * n + (j + 1)) * 4;
+                unite(base + 1, right_base + 3);
+            }
+
+            // 2. 如果不是最后一行，当前地砖的 [下2] 可以穿过公共边到达下边地砖的 [上0]
+            if (i + 1 < n) {
+                int down_base = ((i + 1) * n + j) * 4;
+                unite(base + 2, down_base + 0);
+            }
+        }
+    }
+
+    // 输出最终剩余的独立区域数量
+    printf("%d\n", count);
+
+    return 0;
+}
